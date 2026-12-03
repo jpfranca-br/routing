@@ -19,18 +19,21 @@ class Settings(BaseSettings):
     maps_js_api_key: str = ""
     maps_map_id: str = "DEMO_MAP_ID"
 
-    store_address: str = ""
+    store_address: str = "Rua da Passagem, 78 - Botafogo, Rio de Janeiro - RJ"
     timezone: str = "America/Sao_Paulo"
     service_minutes: float = 3
     default_deadline_minutes: int = 120
-    reserve_couriers: int | None = None  # None = igual ao nº de entregadores
     return_to_store: bool = False
 
     # Cubagem
-    order_types: str = "P=1,M=2,G=5"  # tipo=litros
-    capacity_slack: float = 0.85  # usa só esta fração da caçamba (caixas não encaixam perfeito)
-    reserve_capacity_l: float | None = None  # None = maior caçamba da equipe
-    default_couriers: str = "40, 40, 60"  # caçambas sugeridas no formulário
+    order_types: str = "P=1,M=2,G=5"  # semente do cadastro de embalagens (sigla=litros)
+    default_capacity_l: float = 40  # caçamba padrão de um entregador novo
+    capacity_slack: float = 0.85  # uso da caçamba padrão de um entregador novo
+
+    # Sem extras cadastrados/selecionados, o otimizador usa extras "avulsos" para calcular
+    # quantos chamar: quantidade (vazio = nº de fixos) e caçamba (vazio = maior dos fixos).
+    reserve_couriers: int | None = None
+    reserve_capacity_l: float | None = None
 
     travel_mode: TravelMode = "DRIVING"
     travel_duration_multiple: float = 1.0
