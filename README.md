@@ -61,7 +61,7 @@ A Route Optimization API não usa chave: ela autentica pelas Application Default
 | Conceito | Como é modelado no `optimizeTours` |
 |---|---|
 | Entrega | 1 shipment com 1 delivery: local, 3 min no cliente, `timeWindows.endTime = saída + prazo` |
-| Entregador fixo | veículo saindo da loja, sem `endLocation` (termina na última entrega; `RETURN_TO_STORE=true` muda isso) |
+| Entregador fixo | veículo saindo da loja e voltando a ela (`endLocation` = loja, sem horário limite). O prazo vale só para as entregas; a tela mostra a **última entrega** e a **volta à loja**. `RETURN_TO_STORE=false` termina a rota na última entrega |
 | Entregador extra | veículo com `fixedCost` altíssimo: só entra na solução se necessário. Os extras usados são **"chame: Fulano (placa)"** |
 | Sem extras marcados | o sistema cria extras "avulsos" (quantidade = nº de fixos, caçamba = maior dos fixos; `RESERVE_COURIERS` / `RESERVE_CAPACITY_L`) só para dizer **quantos** chamar |
 | Inviável | `penaltyCost` alto em cada entrega; o que volta em `skippedShipments` não cabe no prazo nem com os extras (o motivo aparece na tela) |

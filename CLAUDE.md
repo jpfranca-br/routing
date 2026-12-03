@@ -23,7 +23,7 @@ entregador, "chame mais K entregadores" e lista de endereços inviáveis no praz
 - Fixos marcados = veículos normais; extras marcados = veículos de reserva (fixedCost alto); o
   resultado diz QUEM chamar. Sem extras → "avulsos" genéricos só para dizer quantos.
 - Loja padrão: Rua da Passagem, 78 - Botafogo (STORE_ADDRESS).
-- `startLocation` = loja; sem `endLocation` (RETURN_TO_STORE=true muda isso).
+- `startLocation` = loja; `endLocation` = loja SEM janela de horário (RETURN_TO_STORE=true, padrão): o prazo vale só para as entregas e `vehicleEndTime` = volta prevista à loja (`CourierRoute.return_at`).
 - `considerRoadTraffic: true`, `populatePolylines: true`.
 - travelMode configurável (DRIVING + `travelDurationMultiple` p/ moto; TWO_WHEELER existe na lib,
   suporte no Brasil a confirmar com chamada real).

@@ -101,7 +101,21 @@ def test_build_request_without_capacity(problem):
 def test_build_request_return_to_depot(problem):
     problem.return_to_depot = True
     req = build_request(problem, "proj")
-    assert req.model.vehicles[0].end_location.longitude == pytest.approx(-43.1840)
+    v = req.model.vehicles[0]
+    assert v.end_location.longitude == pytest.approx(-43.1840)
+    assert not v.end_time_windows  # a volta não tem prazo: o prazo vale só para as entregas
+    deadline = problem.departure + timedelta(minutes=90)
+    assert all(s.deliveries[0].time_windows[0].end_time == deadline for s in req.model.shipments)
+
+
+def test_parse_return_time(problem):
+    resp = ro.OptimizeToursResponse(routes=[_route(0, [_visit(0, 10), _visit(1, 25)])])  # fim do veículo: T0+60
+    assert parse_response(problem, resp).routes[0].return_at is None  # rota aberta: sem volta
+
+    problem.return_to_depot = True
+    r = parse_response(problem, resp).routes[0]
+    assert r.return_at == r.end and (r.return_at.hour, r.return_at.minute) == (11, 0)  # 10:00 + 60 min
+    assert r.stops[-1].eta.minute == 25  # última entrega continua separada da volta
 
 
 def test_build_request_drops_microseconds(problem):

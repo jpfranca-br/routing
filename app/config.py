@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     timezone: str = "America/Sao_Paulo"
     service_minutes: float = 3
     default_deadline_minutes: int = 120
-    return_to_store: bool = False
+    return_to_store: bool = True  # rota fecha na loja: calcula o horário de volta (prazo vale só p/ entregas)
 
     # Cubagem
     order_types: str = "P=1,M=2,G=5"  # semente do cadastro de embalagens (sigla=litros)

@@ -358,7 +358,8 @@ function render(data) {
     return `<div class="route" style="--c:${c}">
       <h3>${esc(r.name)} ${r.plate ? `<span class="plate">${esc(r.plate)}</span>` : ""}
         ${r.is_reserve ? '<span class="tag">extra chamado</span>' : ""}
-        <span class="muted">${r.stops.length} entregas · ${load} · ${km} km · última às ${hhmm(r.stops[r.stops.length - 1].eta)}</span></h3>
+        <span class="muted">${r.stops.length} entregas · ${load} · ${km} km · última entrega ${hhmm(r.stops[r.stops.length - 1].eta)}</span>
+        ${r.return_at ? `<span class="back">volta à loja ${hhmm(r.return_at)}</span>` : ""}</h3>
       <table>${rows}</table>
       <div class="links">${links}
         <a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" title="${esc(fmtPhone(r.whatsapp))}">${waLabel}</a>
@@ -377,6 +378,8 @@ function routeMessage(r) {
     "",
     ...r.stops.map((s) =>
       `${s.sequence}. ${hhmm(s.eta)} · Pedido ${s.stop.order_id || "?"} · ${s.stop.address} (${s.stop.package})`),
+    "",
+    ...(r.return_at ? [`Volta à loja: ~${hhmm(r.return_at)}`] : []),
     "",
     ...r.maps_links.map((l, i) => `Maps${r.maps_links.length > 1 ? ` parte ${i + 1}` : ""}: ${l}`),
   ];

@@ -79,6 +79,7 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
         if problem.travel_duration_multiple != 1.0:
             v["travel_duration_multiple"] = problem.travel_duration_multiple
         if problem.return_to_depot:
+            # volta à loja sem janela de horário: o prazo vale só para as entregas
             v["end_location"] = depot
         if c.capacity_l is not None:
             max_ml = int(c.capacity_l * c.slack * 1000)  # caçamba × uso, arredonda para baixo
@@ -124,6 +125,7 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
             RouteStop(sequence=i + 1, stop=problem.stops[v.shipment_index], eta=v.start_time.astimezone(tz))
             for i, v in enumerate(r.visits)
         ]
+        end = r.vehicle_end_time.astimezone(tz) if r.vehicle_end_time else None
         routes.append(
             CourierRoute(
                 courier=courier,
@@ -136,7 +138,9 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
                 load_l=round(sum(s.stop.volume_l for s in stops), 3),
                 stops=stops,
                 start=r.vehicle_start_time.astimezone(tz) if r.vehicle_start_time else None,
-                end=r.vehicle_end_time.astimezone(tz) if r.vehicle_end_time else None,
+                end=end,
+                # com endLocation = loja, o fim do veículo é a chegada de volta à loja
+                return_at=end if problem.return_to_depot else None,
                 distance_m=int(r.metrics.travel_distance_meters) if r.metrics else 0,
                 polyline=r.route_polyline.points or None,
             )

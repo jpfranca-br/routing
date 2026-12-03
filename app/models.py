@@ -64,6 +64,7 @@ class CourierRoute(BaseModel):
     stops: list[RouteStop]
     start: datetime | None = None
     end: datetime | None = None
+    return_at: datetime | None = None  # chegada prevista de volta à loja (se a rota fecha na loja)
     distance_m: int = 0
     polyline: str | None = None  # encoded polyline (formato Google)
     maps_links: list[str] = []
