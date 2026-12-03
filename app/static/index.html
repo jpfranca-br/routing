@@ -9,19 +9,25 @@
 <body>
   <header>
     <h1>Roteirizador Biffy</h1>
+    <nav>
+      <a href="#roteirizar" data-view="roteirizar">Roteirizar</a>
+      <a href="#entregadores" data-view="entregadores">Entregadores</a>
+      <a href="#embalagens" data-view="embalagens">Embalagens</a>
+    </nav>
     <span id="mode-badge" class="badge"></span>
     <span id="usage" class="usage"></span>
   </header>
 
-  <main>
+  <!-- ===================== Roteirizar ===================== -->
+  <main id="view-roteirizar" class="view">
     <form id="plan-form" class="panel">
       <label>Endereço da loja
-        <input id="store" name="store" required>
+        <input id="store" required>
       </label>
-      <label>Entregas <small>(uma por linha: endereço ; tipo)</small>
+      <label>Entregas <small>(uma por linha: pedido ; endereço ; embalagem)</small>
         <textarea id="addresses" rows="10" required
-          placeholder="Rua Voluntários da Pátria, 100 - Botafogo ; M&#10;Av. Atlântica, 1702 - Copacabana ; 2M+P"></textarea>
-        <small id="types-hint"></small>
+          placeholder="1234 ; Rua Voluntários da Pátria, 100 - Botafogo ; M&#10;1235 ; Av. Atlântica, 1702 - Copacabana ; 2M+P"></textarea>
+        <small id="types-hint" class="muted"></small>
       </label>
       <div class="row">
         <label>Saída da loja
@@ -31,17 +37,19 @@
           <input id="deadline" type="number" min="1" max="1440" required>
         </label>
       </div>
-      <label>Caçambas dos entregadores (L) <small>(uma por entregador: "40, 40, 60" ou "João 40, Ana 60")</small>
-        <input id="couriers" required>
+      <label>Tempo no cliente (min)
+        <input id="service" type="number" min="0" max="60" step="0.5">
       </label>
-      <div class="row">
-        <label>Uso da caçamba (%)
-          <input id="slack" type="number" min="10" max="100" step="1">
-        </label>
-        <label>Tempo no cliente (min)
-          <input id="service" type="number" min="0" max="60" step="0.5">
-        </label>
-      </div>
+
+      <fieldset>
+        <legend>Fixos trabalhando hoje</legend>
+        <div id="team-fixed" class="checks"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Extras que podem ser chamados</legend>
+        <div id="team-extra" class="checks"></div>
+      </fieldset>
+
       <button id="submit" type="submit">Roteirizar</button>
       <p id="count" class="muted"></p>
     </form>
@@ -51,6 +59,64 @@
       <div id="map" class="map"><p class="muted center">O mapa aparece aqui.</p></div>
       <div id="routes"></div>
     </section>
+  </main>
+
+  <!-- ===================== Entregadores ===================== -->
+  <main id="view-entregadores" class="view single" hidden>
+    <section class="panel">
+      <h2>Entregadores</h2>
+      <table class="grid">
+        <thead><tr><th>Nome</th><th>Placa</th><th>Caçamba</th><th>Uso</th><th>Tipo</th><th></th></tr></thead>
+        <tbody id="courier-rows"></tbody>
+      </table>
+      <p id="courier-empty" class="muted" hidden>Nenhum entregador cadastrado.</p>
+    </section>
+
+    <form id="courier-form" class="panel">
+      <h2 id="courier-form-title">Novo entregador</h2>
+      <input type="hidden" id="c-id">
+      <div class="row">
+        <label>Nome <input id="c-name" required maxlength="80"></label>
+        <label>Placa <input id="c-plate" maxlength="10" placeholder="ABC1D23"></label>
+      </div>
+      <div class="row3">
+        <label>Capacidade (L) <input id="c-capacity" type="number" min="0.1" step="0.1" required></label>
+        <label>Uso (%) <input id="c-slack" type="number" min="1" max="100" step="1" required></label>
+        <label>Tipo
+          <select id="c-kind">
+            <option value="fixo">Fixo</option>
+            <option value="extra">Extra</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions">
+        <button type="submit">Salvar</button>
+        <button type="button" id="c-cancel" class="secondary" hidden>Cancelar edição</button>
+      </div>
+      <p id="courier-msg" class="muted"></p>
+    </form>
+  </main>
+
+  <!-- ===================== Embalagens ===================== -->
+  <main id="view-embalagens" class="view single" hidden>
+    <section class="panel">
+      <h2>Embalagens</h2>
+      <table class="grid">
+        <thead><tr><th>Sigla</th><th>Volume</th><th></th></tr></thead>
+        <tbody id="package-rows"></tbody>
+      </table>
+    </section>
+
+    <form id="package-form" class="panel">
+      <h2>Nova embalagem / alterar volume</h2>
+      <div class="row">
+        <label>Sigla <input id="p-code" required maxlength="5" pattern="[A-Za-zÀ-ÿ]+" placeholder="GG"></label>
+        <label>Volume (L) <input id="p-volume" type="number" min="0.01" step="0.01" required></label>
+      </div>
+      <p class="muted">Salvar uma sigla que já existe altera o volume dela.</p>
+      <button type="submit">Salvar</button>
+      <p id="package-msg" class="muted"></p>
+    </form>
   </main>
 
   <script src="/static/app.js"></script>
