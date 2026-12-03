@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     reserve_couriers: int | None = None
     reserve_capacity_l: float | None = None
 
-    travel_mode: TravelMode = "DRIVING"
+    travel_mode: TravelMode = "TWO_WHEELER"  # moto
     travel_duration_multiple: float = 1.0
 
     solving_mode: SolvingMode = "VALIDATE_ONLY"

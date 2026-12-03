@@ -67,7 +67,7 @@ A Route Optimization API não usa chave: ela autentica pelas Application Default
 | Inviável | `penaltyCost` alto em cada entrega; o que volta em `skippedShipments` não cabe no prazo nem com os extras (o motivo aparece na tela) |
 | Cubagem | sigla da embalagem (cadastro, ex.: `2M+P`) → `loadDemands`. Caçamba de cada entregador → `loadLimits = capacidade × uso da caçamba` |
 | Nº do pedido | só informativo: aparece na tela, no mapa e na mensagem de WhatsApp do entregador |
-| Moto | `TRAVEL_MODE=DRIVING` + `TRAVEL_DURATION_MULTIPLE` (ex.: 0.8). `TWO_WHEELER` existe na API; `check_setup.py` testa se é aceito |
+| Moto | `TRAVEL_MODE=TWO_WHEELER` (padrão): tempos e caminhos de moto calculados pelo Google. `TRAVEL_DURATION_MULTIPLE` permite um ajuste fino (1.0 = sem ajuste). `DRIVING` = carro |
 | Trânsito | `considerRoadTraffic: true` |
 
 Custos relativos: pular entrega (10⁷) > chamar reforço (10⁵) > tempo de rota. Por isso o

@@ -25,8 +25,7 @@ entregador, "chame mais K entregadores" e lista de endereços inviáveis no praz
 - Loja padrão: Rua da Passagem, 78 - Botafogo (STORE_ADDRESS).
 - `startLocation` = loja; `endLocation` = loja SEM janela de horário (RETURN_TO_STORE=true, padrão): o prazo vale só para as entregas e `vehicleEndTime` = volta prevista à loja (`CourierRoute.return_at`).
 - `considerRoadTraffic: true`, `populatePolylines: true`.
-- travelMode configurável (DRIVING + `travelDurationMultiple` p/ moto; TWO_WHEELER existe na lib,
-  suporte no Brasil a confirmar com chamada real).
+- travelMode = TWO_WHEELER (moto; aceito pela API no Brasil). `travelDurationMultiple` só p/ ajuste fino.
 - Auth: Application Default Credentials (lib `google-maps-routeoptimization`).
 - Geocoding API com chave em `.env`; cache em `data/geocache.json` com validade de 30 dias (ToS).
 
