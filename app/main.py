@@ -18,6 +18,7 @@ from app.geocoding import Geocoder, GeocodingError
 from app.optimizer.base import OptimizerError
 from app.orders import parse_order_types
 from app.service import PlanRequest, PlanResponse, Planner
+from app.store import CourierRecord, CourierStore, PackageStore, PackageType
 from app.usage import UsageCapExceeded, UsageLog
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -29,6 +30,17 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 def get_usage(settings: Settings = Depends(get_settings)) -> UsageLog:
     return UsageLog(settings.data_dir / "usage.jsonl", settings.timezone, settings.monthly_shipment_cap)
+
+
+@lru_cache
+def get_courier_store() -> CourierStore:
+    return CourierStore(get_settings().data_dir / "couriers.json")
+
+
+@lru_cache
+def get_package_store() -> PackageStore:
+    s = get_settings()
+    return PackageStore(s.data_dir / "packages.json", seed=parse_order_types(s.order_types))
 
 
 @lru_cache
@@ -50,7 +62,7 @@ def _planner() -> Planner:
         solving_mode=settings.solving_mode,
         cache_dir=settings.data_dir / "optcache",
     )
-    return Planner(settings, geocoder, optimizer)
+    return Planner(settings, geocoder, optimizer, get_courier_store(), get_package_store())
 
 
 def get_planner() -> Planner:
@@ -75,9 +87,8 @@ def config(settings: Settings = Depends(get_settings)):
         "store_address": settings.store_address,
         "default_deadline_minutes": settings.default_deadline_minutes,
         "service_minutes": settings.service_minutes,
-        "order_types": parse_order_types(settings.order_types),
+        "default_capacity_l": settings.default_capacity_l,
         "capacity_slack": settings.capacity_slack,
-        "default_couriers": settings.default_couriers,
         "solving_mode": settings.solving_mode,
         "travel_mode": settings.travel_mode,
         "suggested_departure": suggested.strftime("%Y-%m-%dT%H:%M"),
@@ -88,6 +99,53 @@ def config(settings: Settings = Depends(get_settings)):
 def usage(log: UsageLog = Depends(get_usage)):
     return log.summary()
 
+
+# ---------- cadastro de entregadores ----------
+
+@app.get("/api/couriers", response_model=list[CourierRecord])
+def list_couriers(store: CourierStore = Depends(get_courier_store)):
+    return store.all()
+
+
+@app.post("/api/couriers", response_model=CourierRecord)
+def create_courier(rec: CourierRecord, store: CourierStore = Depends(get_courier_store)):
+    return store.save(rec.model_copy(update={"id": ""}))
+
+
+@app.put("/api/couriers/{courier_id}", response_model=CourierRecord)
+def update_courier(courier_id: str, rec: CourierRecord, store: CourierStore = Depends(get_courier_store)):
+    if courier_id not in {c.id for c in store.all()}:
+        raise HTTPException(404, "entregador não encontrado")
+    return store.save(rec.model_copy(update={"id": courier_id}))
+
+
+@app.delete("/api/couriers/{courier_id}")
+def delete_courier(courier_id: str, store: CourierStore = Depends(get_courier_store)):
+    if not store.delete(courier_id):
+        raise HTTPException(404, "entregador não encontrado")
+    return {"ok": True}
+
+
+# ---------- cadastro de embalagens ----------
+
+@app.get("/api/packages", response_model=list[PackageType])
+def list_packages(store: PackageStore = Depends(get_package_store)):
+    return store.all()
+
+
+@app.put("/api/packages", response_model=PackageType)
+def save_package(pkg: PackageType, store: PackageStore = Depends(get_package_store)):
+    return store.save(pkg)
+
+
+@app.delete("/api/packages/{code}")
+def delete_package(code: str, store: PackageStore = Depends(get_package_store)):
+    if not store.delete(code):
+        raise HTTPException(404, "embalagem não encontrada")
+    return {"ok": True}
+
+
+# ---------- roteirização ----------
 
 @app.post("/api/plan", response_model=PlanResponse)
 def plan(req: PlanRequest, planner: Planner = Depends(get_planner)):
