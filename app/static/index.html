@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roteirizador Biffy</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Roteirizador Biffy</h1>
+    <span id="mode-badge" class="badge"></span>
+    <span id="usage" class="usage"></span>
+  </header>
+
+  <main>
+    <form id="plan-form" class="panel">
+      <label>Endereço da loja
+        <input id="store" name="store" required>
+      </label>
+      <label>Endereços de entrega <small>(um por linha)</small>
+        <textarea id="addresses" rows="10" required
+          placeholder="Rua Voluntários da Pátria, 100 - Botafogo&#10;Av. Atlântica, 1702 - Copacabana"></textarea>
+      </label>
+      <div class="row">
+        <label>Saída da loja
+          <input id="departure" type="datetime-local" required>
+        </label>
+        <label>Prazo (min)
+          <input id="deadline" type="number" min="1" max="1440" required>
+        </label>
+      </div>
+      <div class="row">
+        <label>Entregadores
+          <input id="couriers" type="number" min="1" max="100" value="3" required>
+        </label>
+        <label>Tempo no cliente (min)
+          <input id="service" type="number" min="0" max="60" step="0.5">
+        </label>
+      </div>
+      <button id="submit" type="submit">Roteirizar</button>
+      <p id="count" class="muted"></p>
+    </form>
+
+    <section class="results">
+      <div id="alerts"></div>
+      <div id="map" class="map"><p class="muted center">O mapa aparece aqui.</p></div>
+      <div id="routes"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
