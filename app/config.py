@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     reserve_couriers: int | None = None  # None = igual ao nº de entregadores
     return_to_store: bool = False
 
+    # Cubagem
+    order_types: str = "P=5,M=2,G=1"  # tipo=litros
+    capacity_slack: float = 0.85  # usa só esta fração da caçamba (caixas não encaixam perfeito)
+    reserve_capacity_l: float | None = None  # None = maior caçamba da equipe
+    default_couriers: str = "40, 40, 60"  # caçambas sugeridas no formulário
+
     travel_mode: TravelMode = "DRIVING"
     travel_duration_multiple: float = 1.0
 
@@ -39,7 +45,7 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("data")
 
-    @field_validator("reserve_couriers", mode="before")
+    @field_validator("reserve_couriers", "reserve_capacity_l", mode="before")
     @classmethod
     def _empty_is_none(cls, v):
         return None if v in ("", None) else v
