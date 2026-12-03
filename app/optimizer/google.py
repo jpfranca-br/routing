@@ -29,6 +29,19 @@ COST_PER_HOUR = 100.0
 # Folga depois do prazo para o horizonte do modelo (volta à loja, etc.)
 HORIZON_SLACK = timedelta(hours=3)
 
+# Cubagem: a API trabalha com inteiros, então usamos mililitros.
+LOAD_TYPE = "volume_ml"
+
+REASONS = {
+    "DEMAND_EXCEEDS_VEHICLE_CAPACITY": "pedido maior que a caçamba disponível",
+    "CANNOT_BE_PERFORMED_WITHIN_VEHICLE_TIME_WINDOWS": "não dá tempo dentro do prazo",
+    "NO_VEHICLE": "nenhum entregador disponível",
+}
+
+
+def to_ml(liters: float) -> int:
+    return int(round(liters * 1000))
+
 
 def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_SOLVE") -> ro.OptimizeToursRequest:
     dep = problem.departure
@@ -36,8 +49,9 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
     service = timedelta(minutes=problem.service_minutes)
     depot = {"latitude": problem.depot.location.lat, "longitude": problem.depot.location.lng}
 
-    shipments = [
-        {
+    shipments = []
+    for s in problem.stops:
+        ship = {
             "label": s.id,
             "penalty_cost": SKIP_PENALTY,
             "deliveries": [
@@ -48,10 +62,11 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
                 }
             ],
         }
-        for s in problem.stops
-    ]
+        if s.volume_l > 0:
+            ship["load_demands"] = {LOAD_TYPE: {"amount": to_ml(s.volume_l)}}
+        shipments.append(ship)
 
-    def vehicle(label: str, fixed_cost: float) -> dict:
+    def vehicle(label: str, fixed_cost: float, capacity_l: float | None) -> dict:
         v = {
             "label": label,
             "travel_mode": ro.Vehicle.TravelMode[problem.travel_mode],
@@ -64,10 +79,16 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
             v["travel_duration_multiple"] = problem.travel_duration_multiple
         if problem.return_to_depot:
             v["end_location"] = depot
+        if capacity_l is not None:
+            max_ml = int(capacity_l * problem.capacity_slack * 1000)  # arredonda para baixo
+            v["load_limits"] = {LOAD_TYPE: {"max_load": max_ml}}
         return v
 
-    vehicles = [vehicle(f"courier-{i + 1}", REAL_FIXED_COST) for i in range(problem.couriers)]
-    vehicles += [vehicle(f"reserve-{i + 1}", RESERVE_FIXED_COST) for i in range(problem.reserve_couriers)]
+    vehicles = [vehicle(f"courier-{i + 1}", REAL_FIXED_COST, c.capacity_l) for i, c in enumerate(problem.couriers)]
+    vehicles += [
+        vehicle(f"reserve-{i + 1}", RESERVE_FIXED_COST, problem.reserve_capacity_l)
+        for i in range(problem.reserve_couriers)
+    ]
 
     return ro.OptimizeToursRequest(
         parent=f"projects/{project}",
@@ -86,7 +107,7 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
 
 def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate_only: bool = False) -> Solution:
     tz = problem.departure.tzinfo
-    n_real = problem.couriers
+    n_real = len(problem.couriers)
     routes: list[CourierRoute] = []
     reserves_used = 0
 
@@ -97,8 +118,11 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
         if is_reserve:
             reserves_used += 1
             courier = n_real + reserves_used
+            name, capacity = f"Reforço {reserves_used}", problem.reserve_capacity_l
         else:
             courier = r.vehicle_index + 1
+            c = problem.couriers[r.vehicle_index]
+            name, capacity = c.name, c.capacity_l
         stops = [
             RouteStop(sequence=i + 1, stop=problem.stops[v.shipment_index], eta=v.start_time.astimezone(tz))
             for i, v in enumerate(r.visits)
@@ -106,7 +130,10 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
         routes.append(
             CourierRoute(
                 courier=courier,
+                name=name,
                 is_reserve=is_reserve,
+                capacity_l=capacity,
+                load_l=round(sum(s.stop.volume_l for s in stops), 3),
                 stops=stops,
                 start=r.vehicle_start_time.astimezone(tz) if r.vehicle_start_time else None,
                 end=r.vehicle_end_time.astimezone(tz) if r.vehicle_end_time else None,
@@ -116,11 +143,16 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
         )
 
     routes.sort(key=lambda c: c.courier)
-    skipped = sorted(s.index for s in resp.skipped_shipments)
+    skipped = sorted(resp.skipped_shipments, key=lambda s: s.index)
+    reasons = {}
+    for s in skipped:
+        codes = [r.code.name for r in s.reasons]
+        reasons[problem.stops[s.index].id] = "; ".join(REASONS.get(c, c) for c in codes) or "não cabe no prazo"
     return Solution(
         routes=routes,
         extra_couriers_needed=reserves_used,
-        infeasible=[problem.stops[i] for i in skipped],
+        infeasible=[problem.stops[s.index] for s in skipped],
+        infeasible_reasons=reasons,
         validate_only=validate_only,
         validation_errors=[e.display_name or e.error_message for e in resp.validation_errors],
     )
@@ -161,7 +193,7 @@ class GoogleRouteOptimizer(Optimizer):
         request = build_request(problem, self.project, self.solving_mode)
         validate_only = self.solving_mode == "VALIDATE_ONLY"
         n_shipments = len(problem.stops)
-        n_vehicles = problem.couriers + problem.reserve_couriers
+        n_vehicles = len(problem.couriers) + problem.reserve_couriers
 
         cache = None if validate_only else self._cache_path(request)
         if cache and cache.exists():

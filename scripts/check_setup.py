@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import get_settings  # noqa: E402
 from app.geocoding import Geocoder  # noqa: E402
-from app.models import LatLng, Problem, Stop  # noqa: E402
+from app.models import Courier, LatLng, Problem, Stop  # noqa: E402
 from app.optimizer.google import GoogleRouteOptimizer  # noqa: E402
 from app.usage import UsageLog  # noqa: E402
 
@@ -34,7 +34,8 @@ def main() -> int:
     print(f"Geocoding OK: {store.formatted_address} ({store.location.as_str()}) [{store.location_type}]")
 
     depot = Stop(id="loja", address=store.formatted_address, location=store.location)
-    near = Stop(id="t1", address="teste", location=LatLng(lat=store.location.lat + 0.01, lng=store.location.lng))
+    near = Stop(id="t1", address="teste", location=LatLng(lat=store.location.lat + 0.01, lng=store.location.lng),
+                order="M", volume_l=2)
     dep = datetime.now(ZoneInfo(s.timezone)) + timedelta(hours=1)
     usage = UsageLog(s.data_dir / "usage.jsonl", s.timezone, s.monthly_shipment_cap)
     opt = GoogleRouteOptimizer(s.google_cloud_project, usage, solving_mode="VALIDATE_ONLY")
@@ -42,7 +43,8 @@ def main() -> int:
     ok = True
     for mode in ("DRIVING", "TWO_WHEELER"):
         p = Problem(depot=depot, stops=[near], departure=dep, deadline_minutes=60,
-                    couriers=1, reserve_couriers=1, travel_mode=mode)
+                    couriers=[Courier(name="teste", capacity_l=40)], reserve_couriers=1,
+                    reserve_capacity_l=40, capacity_slack=s.capacity_slack, travel_mode=mode)
         try:
             sol = opt.optimize(p)
             errs = "; ".join(sol.validation_errors)

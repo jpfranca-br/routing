@@ -75,6 +75,25 @@ def test_build_request_shipments(problem):
     assert s.label == "s0"
 
 
+def test_build_request_volume(problem):
+    req = build_request(problem, "proj")
+    ships, vehicles = req.model.shipments, req.model.vehicles
+    assert ships[0].load_demands["volume_ml"].amount == 2000  # M
+    assert ships[1].load_demands["volume_ml"].amount == 5000  # P
+    # caçamba × folga de 85%, em mL
+    assert vehicles[0].load_limits["volume_ml"].max_load == 34000  # Ana 40 L
+    assert vehicles[1].load_limits["volume_ml"].max_load == 51000  # João 60 L
+    assert vehicles[2].load_limits["volume_ml"].max_load == 51000  # reforço 60 L
+
+
+def test_build_request_without_capacity(problem):
+    problem.couriers[0].capacity_l = None
+    problem.stops[0].volume_l = 0
+    req = build_request(problem, "proj")
+    assert "volume_ml" not in req.model.vehicles[0].load_limits
+    assert "volume_ml" not in req.model.shipments[0].load_demands
+
+
 def test_build_request_return_to_depot(problem):
     problem.return_to_depot = True
     req = build_request(problem, "proj")
@@ -101,7 +120,10 @@ def test_parse_team_handles_everything(problem):
     assert sol.extra_couriers_needed == 0
     assert sol.infeasible == []
     assert [r.courier for r in sol.routes] == [1, 2]
+    assert [r.name for r in sol.routes] == ["Ana", "João"]
     r1 = sol.routes[0]
+    assert r1.load_l == 4.0 and r1.capacity_l == 40  # s2 (M) + s0 (M)
+    assert sol.routes[1].load_l == 12.0  # s1 (P) + s3 (P) + s4 (M)
     assert [s.stop.id for s in r1.stops] == ["s2", "s0"]
     assert [s.sequence for s in r1.stops] == [1, 2]
     assert r1.stops[0].eta.hour == 10 and r1.stops[0].eta.minute == 10  # horário local
@@ -115,13 +137,19 @@ def test_parse_needs_reinforcement_and_infeasible(problem):
             {"vehicle_index": 1},
             _route(3, [_visit(1, 12), _visit(2, 30)]),  # reserva usada
         ],
-        skipped_shipments=[{"index": 4, "label": "s4"}, {"index": 3, "label": "s3"}],
+        skipped_shipments=[
+            {"index": 4, "label": "s4", "reasons": [{"code": "CANNOT_BE_PERFORMED_WITHIN_VEHICLE_TIME_WINDOWS"}]},
+            {"index": 3, "label": "s3", "reasons": [{"code": "DEMAND_EXCEEDS_VEHICLE_CAPACITY"}]},
+        ],
     )
     sol = parse_response(problem, resp)
     assert sol.extra_couriers_needed == 1
     reserve = [r for r in sol.routes if r.is_reserve]
     assert len(reserve) == 1 and reserve[0].courier == 3  # numerado após os 2 reais
+    assert reserve[0].name == "Reforço 1" and reserve[0].capacity_l == 60
     assert [s.id for s in sol.infeasible] == ["s3", "s4"]
+    assert "caçamba" in sol.infeasible_reasons["s3"]
+    assert "prazo" in sol.infeasible_reasons["s4"]
 
 
 def test_parse_validation_only(problem):
