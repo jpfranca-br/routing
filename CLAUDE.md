@@ -9,15 +9,20 @@ saída, endereço da loja. Saída: rota por entregador (ordem + ETA), mapa, link
 entregador, "chame mais K entregadores" e lista de endereços inviáveis no prazo.
 
 ## Modelagem (Google Route Optimization API, `optimizeTours`)
-- Endereço → 1 shipment com 1 delivery: `arrivalLocation`, `duration` (SERVICE_MINUTES, padrão 3),
+- Entrega → 1 shipment com 1 delivery: `arrivalLocation`, `duration` (SERVICE_MINUTES, padrão 3),
   `timeWindows.endTime = saída + prazo`, `penaltyCost` alto (sem ele o shipment vira obrigatório).
-- Veículos: N reais (`fixedCost` ~0) + M reservas (`fixedCost` muito alto, M = N por padrão).
-  Reservas usados na solução = K entregadores a chamar. `skippedShipments` = inviáveis.
+- Veículos: fixos (`fixedCost` ~0) + extras (`fixedCost` muito alto).
+  Extras usados na solução = quem chamar. `skippedShipments` = inviáveis (com motivo).
 - Custos: penalty (1e7) > fixedCost reserva (1e5) > custo por hora → prefere chamar reforço a pular.
-- Cubagem (só volume): pedido "endereço ; 2M+P" com tipos em ORDER_TYPES (litros) →
-  `loadDemands.volume_ml`; cada entregador com sua caçamba → `loadLimits.volume_ml.maxLoad =
-  caçamba × CAPACITY_SLACK` (padrão 85%). Reforço usa RESERVE_CAPACITY_L (vazio = maior caçamba).
-  Uma viagem por entregador (sem volta à loja para recarregar).
+- Entrada: "pedido ; endereço ; embalagem" (pedido é só informativo, exibido ao entregador
+  na tela, no mapa e na mensagem de WhatsApp).
+- Cadastros (data/couriers.json, data/packages.json; app/store.py): entregador = nome, placa,
+  capacidade (40 L), uso da caçamba (85%), fixo|extra. Embalagem = sigla + litros (P=1, M=2, G=5).
+- Cubagem (só volume): `loadDemands.volume_ml`; `loadLimits.volume_ml.maxLoad = capacidade × uso`
+  por entregador. Uma viagem por entregador (sem volta à loja para recarregar).
+- Fixos marcados = veículos normais; extras marcados = veículos de reserva (fixedCost alto); o
+  resultado diz QUEM chamar. Sem extras → "avulsos" genéricos só para dizer quantos.
+- Loja padrão: Rua da Passagem, 78 - Botafogo (STORE_ADDRESS).
 - `startLocation` = loja; sem `endLocation` (RETURN_TO_STORE=true muda isso).
 - `considerRoadTraffic: true`, `populatePolylines: true`.
 - travelMode configurável (DRIVING + `travelDurationMultiple` p/ moto; TWO_WHEELER existe na lib,

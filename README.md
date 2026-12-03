@@ -2,10 +2,11 @@
 
 ## TL;DR
 
-Roteirizador de entregas do Biffy (açougue online, RJ). Você cola os endereços do dia e informa o
-prazo, quantos entregadores tem e a hora de saída. Ele devolve a rota de cada entregador com horário
-estimado, um mapa e um link do Google Maps para o celular. Também avisa **"chame mais K
-entregadores"** e lista os **endereços inviáveis** no prazo. Usa a Google Route Optimization API.
+Roteirizador de entregas do Biffy (açougue online, RJ). Você cola os pedidos do dia, marca quem
+está trabalhando e informa o prazo e a hora de saída. Ele devolve a rota de cada entregador com
+horário estimado e nº do pedido, um mapa, um link do Google Maps e uma mensagem pronta para
+WhatsApp. Também diz **quais extras chamar** e lista as **entregas inviáveis**. Usa a Google Route
+Optimization API.
 
 ```powershell
 git clone https://github.com/jpfranca-br/routing.git; cd routing
@@ -17,9 +18,15 @@ gcloud auth application-default login
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Abra <http://localhost:8000>. Cole as entregas, uma por linha no formato `endereço ; tipo`
-(ex.: `Rua X, 10 - Botafogo ; 2M+P`), informe a caçamba de cada entregador em litros
-(`40, 40, 60` ou `João 40, Ana 60`) e clique em **Roteirizar**.
+Abra <http://localhost:8000>:
+
+1. **Entregadores:** cadastre nome, placa, capacidade da caçamba (padrão 40 L), uso da caçamba
+   (padrão 85%) e se é **fixo** ou **extra**.
+2. **Embalagens:** confira as siglas e volumes (já vem com P = 1 L, M = 2 L, G = 5 L).
+3. **Roteirizar:** cole as entregas, uma por linha, como `pedido ; endereço ; embalagem`
+   (ex.: `1234 ; Rua X, 10 - Botafogo ; 2M+P`). Marque os fixos trabalhando e os extras que podem
+   ser chamados, e clique em **Roteirizar**.
+
 Para gerar rotas de verdade, mude `SOLVING_MODE=DEFAULT_SOLVE` no `.env` (**chamada cobrada**,
 veja [Custos](#custos)).
 
@@ -54,11 +61,12 @@ A Route Optimization API não usa chave: ela autentica pelas Application Default
 | Conceito | Como é modelado no `optimizeTours` |
 |---|---|
 | Entrega | 1 shipment com 1 delivery: local, 3 min no cliente, `timeWindows.endTime = saída + prazo` |
-| Entregador | veículo saindo da loja, sem `endLocation` (termina na última entrega; `RETURN_TO_STORE=true` muda isso) |
-| Reforço | M veículos extras (padrão M = N) com `fixedCost` altíssimo: só são usados se necessário. Reservas usados = **"chame mais K"** |
-| Inviável | `penaltyCost` alto em cada entrega; o que volta em `skippedShipments` não cabe no prazo nem com reforço |
-| Cubagem | cada pedido tem tipos (`ORDER_TYPES`, padrão `P=1,M=2,G=5` litros) → `loadDemands`. Cada entregador tem sua caçamba → `loadLimits = caçamba × CAPACITY_SLACK` (padrão 85%, ajustável na tela) |
-| Caçamba do reforço | `RESERVE_CAPACITY_L`; vazio = maior caçamba da equipe |
+| Entregador fixo | veículo saindo da loja, sem `endLocation` (termina na última entrega; `RETURN_TO_STORE=true` muda isso) |
+| Entregador extra | veículo com `fixedCost` altíssimo: só entra na solução se necessário. Os extras usados são **"chame: Fulano (placa)"** |
+| Sem extras marcados | o sistema cria extras "avulsos" (quantidade = nº de fixos, caçamba = maior dos fixos; `RESERVE_COURIERS` / `RESERVE_CAPACITY_L`) só para dizer **quantos** chamar |
+| Inviável | `penaltyCost` alto em cada entrega; o que volta em `skippedShipments` não cabe no prazo nem com os extras (o motivo aparece na tela) |
+| Cubagem | sigla da embalagem (cadastro, ex.: `2M+P`) → `loadDemands`. Caçamba de cada entregador → `loadLimits = capacidade × uso da caçamba` |
+| Nº do pedido | só informativo: aparece na tela, no mapa e na mensagem de WhatsApp do entregador |
 | Moto | `TRAVEL_MODE=DRIVING` + `TRAVEL_DURATION_MULTIPLE` (ex.: 0.8). `TWO_WHEELER` existe na API; `check_setup.py` testa se é aceito |
 | Trânsito | `considerRoadTraffic: true` |
 
@@ -69,7 +77,10 @@ A cubagem é só uma soma de litros: o otimizador não sabe se as caixas encaixa
 caçamba, e é por isso que existe a folga. Cada entregador faz uma única saída. Se a caçamba
 estoura, o sistema pede reforço em vez de mandar alguém voltar à loja.
 
-Linhas sem tipo ou com tipo inválido são ignoradas e listadas na tela. Endereços não encontrados ficam de fora e aparecem na tela. Os de localização aproximada (bairro,
+O link do Google Maps só carrega coordenadas. Por isso cada entregador tem **Enviar no WhatsApp**
+e **Copiar texto**, que montam a lista "1. 15:12 · Pedido 1234 · endereço (M)" com os links.
+
+Linhas fora do formato ou com embalagem não cadastrada são ignoradas e listadas na tela. Endereços não encontrados ficam de fora e aparecem na tela. Os de localização aproximada (bairro,
 rua sem número) também aparecem, para conferir.
 
 ### Arquitetura
@@ -79,12 +90,13 @@ app/
   models.py          Problem / Solution (independentes do Google)
   optimizer/base.py  interface Optimizer  ← troque por VROOM criando outra implementação
   optimizer/google.py  Google Route Optimization (único módulo que importa a lib do Google)
-  orders.py          parser das linhas "endereço ; 2M+P" e das caçambas "João 40, Ana 60"
+  orders.py          parser das linhas "pedido ; endereço ; 2M+P"
+  store.py           cadastros em data/couriers.json e data/packages.json
   geocoding.py       Geocoding API + cache em data/geocache.json (30 dias, conforme termos do Google)
   usage.py           contador de shipments em data/usage.jsonl + teto mensal
   links.py           links do Google Maps (divide rotas longas em partes)
   service.py         orquestra geocodificação → otimização → links
-  main.py            FastAPI: GET /, GET /api/config, GET /api/usage, POST /api/plan
+  main.py            FastAPI: /api/plan, /api/couriers, /api/packages, /api/config, /api/usage
   static/            frontend (HTML + JS + Google Maps JavaScript API)
 ```
 
@@ -110,4 +122,5 @@ Os testes usam respostas mockadas e **nunca** chamam as APIs reais.
 
 ## Segurança
 
-`.env`, credenciais e `data/` estão no `.gitignore`. Nunca commite chaves.
+`.env`, credenciais e `data/` (inclusive os cadastros) estão no `.gitignore`. Nunca commite chaves.
+Faça backup de `data/couriers.json` e `data/packages.json` se for trocar de máquina.
