@@ -1,0 +1,177 @@
+"""Testes do GoogleRouteOptimizer com respostas mockadas — nunca chamam a API real."""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from google.maps import routeoptimization_v1 as ro
+
+from app.optimizer.base import OptimizerError
+from app.optimizer.google import (
+    RESERVE_FIXED_COST,
+    SKIP_PENALTY,
+    GoogleRouteOptimizer,
+    build_request,
+    parse_response,
+)
+from app.usage import UsageCapExceeded, UsageLog
+
+UTC = timezone.utc
+T0 = datetime(2026, 12, 3, 13, 0, tzinfo=UTC)  # = 10:00 em São Paulo
+
+
+def _visit(idx, minutes):
+    return {"shipment_index": idx, "start_time": T0 + timedelta(minutes=minutes)}
+
+
+def _route(vehicle_index, visits, polyline="abc"):
+    return {
+        "vehicle_index": vehicle_index,
+        "visits": visits,
+        "vehicle_start_time": T0,
+        "vehicle_end_time": T0 + timedelta(minutes=60),
+        "route_polyline": {"points": polyline},
+        "metrics": {"travel_distance_meters": 12345},
+    }
+
+
+class FakeClient:
+    def __init__(self, response: ro.OptimizeToursResponse):
+        self.response = response
+        self.requests = []
+
+    def optimize_tours(self, request, timeout=None):
+        self.requests.append(request)
+        return self.response
+
+
+# ---------- build_request ----------
+
+def test_build_request_vehicles_and_costs(problem):
+    req = build_request(problem, "proj", "DEFAULT_SOLVE")
+    assert req.parent == "projects/proj"
+    assert req.consider_road_traffic and req.populate_polylines
+    assert req.solving_mode == ro.OptimizeToursRequest.SolvingMode.DEFAULT_SOLVE
+
+    vehicles = req.model.vehicles
+    assert len(vehicles) == 4  # 2 reais + 2 reservas
+    assert [v.fixed_cost for v in vehicles[2:]] == [RESERVE_FIXED_COST] * 2
+    assert all(v.fixed_cost < 10 for v in vehicles[:2])
+    assert all(v.travel_mode == ro.Vehicle.TravelMode.DRIVING for v in vehicles)
+    assert vehicles[0].travel_duration_multiple == pytest.approx(0.8)
+    assert "end_location" not in vehicles[0]  # termina na última entrega
+    assert vehicles[0].start_location.latitude == pytest.approx(-22.9519)
+
+
+def test_build_request_shipments(problem):
+    req = build_request(problem, "proj")
+    assert req.solving_mode == ro.OptimizeToursRequest.SolvingMode.DEFAULT_SOLVE
+    ships = req.model.shipments
+    assert len(ships) == 5
+    s = ships[0]
+    assert s.penalty_cost == SKIP_PENALTY > RESERVE_FIXED_COST
+    d = s.deliveries[0]
+    assert d.duration == timedelta(minutes=3)
+    assert d.time_windows[0].end_time == problem.departure + timedelta(minutes=90)
+    assert s.label == "s0"
+
+
+def test_build_request_return_to_depot(problem):
+    problem.return_to_depot = True
+    req = build_request(problem, "proj")
+    assert req.model.vehicles[0].end_location.longitude == pytest.approx(-43.1840)
+
+
+def test_build_request_validate_only(problem):
+    req = build_request(problem, "proj", "VALIDATE_ONLY")
+    assert req.solving_mode == ro.OptimizeToursRequest.SolvingMode.VALIDATE_ONLY
+
+
+# ---------- parse_response ----------
+
+def test_parse_team_handles_everything(problem):
+    resp = ro.OptimizeToursResponse(
+        routes=[
+            _route(0, [_visit(2, 10), _visit(0, 25)]),
+            _route(1, [_visit(1, 8), _visit(3, 20), _visit(4, 33)]),
+            {"vehicle_index": 2},
+            {"vehicle_index": 3},
+        ]
+    )
+    sol = parse_response(problem, resp)
+    assert sol.extra_couriers_needed == 0
+    assert sol.infeasible == []
+    assert [r.courier for r in sol.routes] == [1, 2]
+    r1 = sol.routes[0]
+    assert [s.stop.id for s in r1.stops] == ["s2", "s0"]
+    assert [s.sequence for s in r1.stops] == [1, 2]
+    assert r1.stops[0].eta.hour == 10 and r1.stops[0].eta.minute == 10  # horário local
+    assert r1.polyline == "abc" and r1.distance_m == 12345
+
+
+def test_parse_needs_reinforcement_and_infeasible(problem):
+    resp = ro.OptimizeToursResponse(
+        routes=[
+            _route(0, [_visit(0, 10)]),
+            {"vehicle_index": 1},
+            _route(3, [_visit(1, 12), _visit(2, 30)]),  # reserva usada
+        ],
+        skipped_shipments=[{"index": 4, "label": "s4"}, {"index": 3, "label": "s3"}],
+    )
+    sol = parse_response(problem, resp)
+    assert sol.extra_couriers_needed == 1
+    reserve = [r for r in sol.routes if r.is_reserve]
+    assert len(reserve) == 1 and reserve[0].courier == 3  # numerado após os 2 reais
+    assert [s.id for s in sol.infeasible] == ["s3", "s4"]
+
+
+def test_parse_validation_only(problem):
+    resp = ro.OptimizeToursResponse(validation_errors=[{"display_name": "BAD_TIME_WINDOW"}])
+    sol = parse_response(problem, resp, validate_only=True)
+    assert sol.routes == [] and sol.validate_only
+    assert sol.validation_errors == ["BAD_TIME_WINDOW"]
+
+
+# ---------- GoogleRouteOptimizer ----------
+
+def _resp():
+    return ro.OptimizeToursResponse(routes=[_route(0, [_visit(i, 5 * (i + 1)) for i in range(5)])])
+
+
+def test_optimize_records_usage_and_caches(problem, tmp_path):
+    usage = UsageLog(tmp_path / "usage.jsonl")
+    client = FakeClient(_resp())
+    opt = GoogleRouteOptimizer("proj", usage, solving_mode="DEFAULT_SOLVE", cache_dir=tmp_path / "c", client=client)
+
+    sol = opt.optimize(problem)
+    assert sol.shipments_billed == 5 and not sol.from_cache
+    assert usage.summary()["month_billable"] == 5
+
+    sol2 = opt.optimize(problem)  # mesma requisição → cache, sem nova chamada
+    assert sol2.from_cache and len(client.requests) == 1
+    assert usage.summary()["month_billable"] == 5
+    assert [s.stop.id for s in sol2.routes[0].stops] == [s.stop.id for s in sol.routes[0].stops]
+
+
+def test_validate_only_is_not_billed_nor_cached(problem, tmp_path):
+    usage = UsageLog(tmp_path / "usage.jsonl")
+    client = FakeClient(ro.OptimizeToursResponse())
+    opt = GoogleRouteOptimizer("proj", usage, solving_mode="VALIDATE_ONLY", cache_dir=tmp_path / "c", client=client)
+    opt.optimize(problem)
+    opt.optimize(problem)
+    assert len(client.requests) == 2
+    s = usage.summary()
+    assert s["month_billable"] == 0 and s["today_shipments"] == 10
+
+
+def test_monthly_cap_blocks_call(problem, tmp_path):
+    usage = UsageLog(tmp_path / "usage.jsonl", monthly_cap=4)
+    client = FakeClient(_resp())
+    opt = GoogleRouteOptimizer("proj", usage, solving_mode="DEFAULT_SOLVE", client=client)
+    with pytest.raises(UsageCapExceeded):
+        opt.optimize(problem)
+    assert client.requests == []
+
+
+def test_missing_project():
+    with pytest.raises(OptimizerError):
+        GoogleRouteOptimizer("", UsageLog("x"))
