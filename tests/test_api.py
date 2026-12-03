@@ -39,7 +39,7 @@ class FakeOptimizer(Optimizer):
         routes = [
             CourierRoute(
                 courier=i + 1,
-                is_reserve=i >= problem.couriers,
+                is_reserve=i >= len(problem.couriers),
                 stops=[RouteStop(sequence=1, stop=s, eta=problem.departure + timedelta(minutes=20))],
                 polyline="xyz",
             )
@@ -47,7 +47,7 @@ class FakeOptimizer(Optimizer):
         ]
         return Solution(
             routes=routes,
-            extra_couriers_needed=max(0, len(routes) - problem.couriers),
+            extra_couriers_needed=max(0, len(routes) - len(problem.couriers)),
             infeasible=problem.stops[-1:],
         )
 
@@ -66,9 +66,11 @@ def test_plan_end_to_end(setup):
     r = client.post(
         "/api/plan",
         json={
-            "addresses": ["Rua A, 1", "", "Rua B, 2", "Rua Nenhum, 0", "Bairro X", "Rua C, 3"],
+            "addresses": ["Rua A, 1 ; M", "", "Rua B, 2 ; 2M+P", "Rua Nenhum, 0 ; P", "Bairro X ; G",
+                          "Rua C, 3 ; P", "Rua Sem Tipo, 9"],
             "deadline_minutes": 60,
-            "couriers": 2,
+            "couriers": "Ana 40, João 60",
+            "capacity_slack": 0.9,
             "departure": "2026-12-03T10:00",
         },
     )
@@ -76,8 +78,12 @@ def test_plan_end_to_end(setup):
     d = r.json()
     p = opt.problems[0]
     assert p.departure.utcoffset() == timedelta(hours=-3)  # horário local de SP
+    assert [(c.name, c.capacity_l) for c in p.couriers] == [("Ana", 40), ("João", 60)]
     assert p.reserve_couriers == 2  # padrão: reservas = nº de entregadores
-    assert len(p.stops) == 4
+    assert p.reserve_capacity_l == 60  # padrão: maior caçamba da equipe
+    assert p.capacity_slack == 0.9
+    assert [s.volume_l for s in p.stops] == [2, 9, 1, 5]
+    assert [b["address"] for b in d["bad_lines"]] == ["Rua Sem Tipo, 9"]
     assert d["not_found"] == ["Rua Nenhum, 0"]
     assert [i["address"] for i in d["imprecise"]] == ["Bairro X"]
     sol = d["solution"]
@@ -89,9 +95,12 @@ def test_plan_end_to_end(setup):
 
 def test_plan_requires_addresses(setup):
     client, _ = setup
-    r = client.post("/api/plan", json={"addresses": [" "], "deadline_minutes": 60, "couriers": 1,
+    r = client.post("/api/plan", json={"addresses": [" "], "deadline_minutes": 60, "couriers": "40",
                                        "departure": "2026-12-03T10:00"})
     assert r.status_code == 400
+    r = client.post("/api/plan", json={"addresses": ["Rua A ; M"], "deadline_minutes": 60, "couriers": "Ana",
+                                       "departure": "2026-12-03T10:00"})
+    assert r.status_code == 400 and "caçamba" in r.json()["detail"]
 
 
 def test_index_and_config(setup):

@@ -50,5 +50,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .route table { width: 100%; border-collapse: collapse; font-size: .85rem; margin: 8px 0; }
 .route td { padding: 4px 6px; border-top: 1px solid var(--border); vertical-align: top; }
 .route td.n { width: 28px; color: var(--muted); }
+.route td.ord { width: 60px; text-align: right; color: var(--muted); font-weight: 600; }
 .route td.eta { width: 60px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .links a { display: inline-block; margin: 2px 6px 2px 0; padding: 6px 10px; border-radius: 6px; background: var(--c); color: #fff; text-decoration: none; font-size: .85rem; }

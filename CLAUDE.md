@@ -14,6 +14,10 @@ entregador, "chame mais K entregadores" e lista de endereços inviáveis no praz
 - Veículos: N reais (`fixedCost` ~0) + M reservas (`fixedCost` muito alto, M = N por padrão).
   Reservas usados na solução = K entregadores a chamar. `skippedShipments` = inviáveis.
 - Custos: penalty (1e7) > fixedCost reserva (1e5) > custo por hora → prefere chamar reforço a pular.
+- Cubagem (só volume): pedido "endereço ; 2M+P" com tipos em ORDER_TYPES (litros) →
+  `loadDemands.volume_ml`; cada entregador com sua caçamba → `loadLimits.volume_ml.maxLoad =
+  caçamba × CAPACITY_SLACK` (padrão 85%). Reforço usa RESERVE_CAPACITY_L (vazio = maior caçamba).
+  Uma viagem por entregador (sem volta à loja para recarregar).
 - `startLocation` = loja; sem `endLocation` (RETURN_TO_STORE=true muda isso).
 - `considerRoadTraffic: true`, `populatePolylines: true`.
 - travelMode configurável (DRIVING + `travelDurationMultiple` p/ moto; TWO_WHEELER existe na lib,

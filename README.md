@@ -17,7 +17,9 @@ gcloud auth application-default login
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Abra <http://localhost:8000>, cole os endereços (um por linha) e clique em **Roteirizar**.
+Abra <http://localhost:8000>. Cole as entregas, uma por linha no formato `endereço ; tipo`
+(ex.: `Rua X, 10 - Botafogo ; 2M+P`), informe a caçamba de cada entregador em litros
+(`40, 40, 60` ou `João 40, Ana 60`) e clique em **Roteirizar**.
 Para gerar rotas de verdade, mude `SOLVING_MODE=DEFAULT_SOLVE` no `.env` (**chamada cobrada**,
 veja [Custos](#custos)).
 
@@ -55,13 +57,19 @@ A Route Optimization API não usa chave: ela autentica pelas Application Default
 | Entregador | veículo saindo da loja, sem `endLocation` (termina na última entrega; `RETURN_TO_STORE=true` muda isso) |
 | Reforço | M veículos extras (padrão M = N) com `fixedCost` altíssimo: só são usados se necessário. Reservas usados = **"chame mais K"** |
 | Inviável | `penaltyCost` alto em cada entrega; o que volta em `skippedShipments` não cabe no prazo nem com reforço |
+| Cubagem | cada pedido tem tipos (`ORDER_TYPES`, padrão `P=5,M=2,G=1` litros) → `loadDemands`. Cada entregador tem sua caçamba → `loadLimits = caçamba × CAPACITY_SLACK` (padrão 85%, ajustável na tela) |
+| Caçamba do reforço | `RESERVE_CAPACITY_L`; vazio = maior caçamba da equipe |
 | Moto | `TRAVEL_MODE=DRIVING` + `TRAVEL_DURATION_MULTIPLE` (ex.: 0.8). `TWO_WHEELER` existe na API; `check_setup.py` testa se é aceito |
 | Trânsito | `considerRoadTraffic: true` |
 
 Custos relativos: pular entrega (10⁷) > chamar reforço (10⁵) > tempo de rota. Por isso o
 otimizador prefere chamar reforço a deixar alguém sem entrega.
 
-Endereços não encontrados ficam de fora e aparecem na tela. Os de localização aproximada (bairro,
+A cubagem é só uma soma de litros: o otimizador não sabe se as caixas encaixam fisicamente na
+caçamba, e é por isso que existe a folga. Cada entregador faz uma única saída. Se a caçamba
+estoura, o sistema pede reforço em vez de mandar alguém voltar à loja.
+
+Linhas sem tipo ou com tipo inválido são ignoradas e listadas na tela. Endereços não encontrados ficam de fora e aparecem na tela. Os de localização aproximada (bairro,
 rua sem número) também aparecem, para conferir.
 
 ### Arquitetura
@@ -71,6 +79,7 @@ app/
   models.py          Problem / Solution (independentes do Google)
   optimizer/base.py  interface Optimizer  ← troque por VROOM criando outra implementação
   optimizer/google.py  Google Route Optimization (único módulo que importa a lib do Google)
+  orders.py          parser das linhas "endereço ; 2M+P" e das caçambas "João 40, Ana 60"
   geocoding.py       Geocoding API + cache em data/geocache.json (30 dias, conforme termos do Google)
   usage.py           contador de shipments em data/usage.jsonl + teto mensal
   links.py           links do Google Maps (divide rotas longas em partes)

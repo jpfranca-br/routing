@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings, get_settings
 from app.geocoding import Geocoder, GeocodingError
 from app.optimizer.base import OptimizerError
+from app.orders import parse_order_types
 from app.service import PlanRequest, PlanResponse, Planner
 from app.usage import UsageCapExceeded, UsageLog
 
@@ -74,6 +75,9 @@ def config(settings: Settings = Depends(get_settings)):
         "store_address": settings.store_address,
         "default_deadline_minutes": settings.default_deadline_minutes,
         "service_minutes": settings.service_minutes,
+        "order_types": parse_order_types(settings.order_types),
+        "capacity_slack": settings.capacity_slack,
+        "default_couriers": settings.default_couriers,
         "solving_mode": settings.solving_mode,
         "travel_mode": settings.travel_mode,
         "suggested_departure": suggested.strftime("%Y-%m-%dT%H:%M"),
