@@ -44,7 +44,7 @@ def to_ml(liters: float) -> int:
 
 
 def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_SOLVE") -> ro.OptimizeToursRequest:
-    dep = problem.departure
+    dep = problem.departure.replace(microsecond=0)  # a API recusa timestamps com nanos
     deadline = dep + timedelta(minutes=problem.deadline_minutes)
     service = timedelta(minutes=problem.service_minutes)
     depot = {"latitude": problem.depot.location.lat, "longitude": problem.depot.location.lng}
@@ -154,8 +154,15 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
         infeasible=[problem.stops[s.index] for s in skipped],
         infeasible_reasons=reasons,
         validate_only=validate_only,
-        validation_errors=[e.display_name or e.error_message for e in resp.validation_errors],
+        validation_errors=[_validation_message(e) for e in resp.validation_errors],
     )
+
+
+def _validation_message(e) -> str:
+    name = e.display_name if e.display_name and e.display_name != "UNKNOWN" else ""
+    fields = ".".join(f.name for f in e.fields)
+    parts = [p for p in (name, e.error_message, f"({fields})" if fields else "") if p]
+    return " ".join(parts) or "erro de validação sem detalhe"
 
 
 class GoogleRouteOptimizer(Optimizer):

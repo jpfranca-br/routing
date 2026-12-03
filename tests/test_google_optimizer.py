@@ -10,6 +10,7 @@ from app.optimizer.google import (
     RESERVE_FIXED_COST,
     SKIP_PENALTY,
     GoogleRouteOptimizer,
+    _validation_message,
     build_request,
     parse_response,
 )
@@ -98,6 +99,21 @@ def test_build_request_return_to_depot(problem):
     problem.return_to_depot = True
     req = build_request(problem, "proj")
     assert req.model.vehicles[0].end_location.longitude == pytest.approx(-43.1840)
+
+
+def test_build_request_drops_microseconds(problem):
+    problem.departure = problem.departure.replace(second=7, microsecond=123456)
+    req = build_request(problem, "proj")
+    tw = req.model.vehicles[0].start_time_windows[0]
+    assert tw.start_time.microsecond == 0 and tw.start_time.second == 7
+    assert req.model.global_start_time.microsecond == 0
+    assert req.model.shipments[0].deliveries[0].time_windows[0].end_time.microsecond == 0
+
+
+def test_validation_message():
+    e = ro.OptimizeToursValidationError(display_name="UNKNOWN", error_message="`nanos` must be unset",
+                                        fields=[{"name": "model"}])
+    assert _validation_message(e) == "`nanos` must be unset (model)"
 
 
 def test_build_request_validate_only(problem):
