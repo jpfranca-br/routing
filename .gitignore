@@ -1,0 +1,23 @@
+# Segredos — nunca commitar
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+application_default_credentials.json
+
+# Dados locais (cache de geocodificação, cache de otimização, log de uso)
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Editores / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
