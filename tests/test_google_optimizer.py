@@ -81,10 +81,13 @@ def test_build_request_volume(problem):
     ships, vehicles = req.model.shipments, req.model.vehicles
     assert ships[0].load_demands["volume_ml"].amount == 2000  # M
     assert ships[1].load_demands["volume_ml"].amount == 5000  # G
-    # caçamba × folga de 85%, em mL
-    assert vehicles[0].load_limits["volume_ml"].max_load == 34000  # Ana 40 L
-    assert vehicles[1].load_limits["volume_ml"].max_load == 51000  # João 60 L
-    assert vehicles[2].load_limits["volume_ml"].max_load == 51000  # reforço 60 L
+    # caçamba × uso da caçamba de cada entregador, em mL
+    assert vehicles[0].load_limits["volume_ml"].max_load == 34000  # Ana 40 L × 85%
+    assert vehicles[1].load_limits["volume_ml"].max_load == 51000  # João 60 L × 85%
+    assert vehicles[2].load_limits["volume_ml"].max_load == 51000  # Carla (extra) 60 L × 85%
+    assert vehicles[3].load_limits["volume_ml"].max_load == 45000  # Davi (extra) 50 L × 90%
+    assert vehicles[3].fixed_cost == RESERVE_FIXED_COST
+    assert vehicles[0].display_name == "Ana"
 
 
 def test_build_request_without_capacity(problem):
@@ -161,8 +164,10 @@ def test_parse_needs_reinforcement_and_infeasible(problem):
     sol = parse_response(problem, resp)
     assert sol.extra_couriers_needed == 1
     reserve = [r for r in sol.routes if r.is_reserve]
-    assert len(reserve) == 1 and reserve[0].courier == 3  # numerado após os 2 reais
-    assert reserve[0].name == "Reforço 1" and reserve[0].capacity_l == 60
+    assert len(reserve) == 1 and reserve[0].courier == 3  # numerado após os 2 fixos
+    # veículo 3 = segundo extra da lista
+    assert (reserve[0].name, reserve[0].plate, reserve[0].courier_id, reserve[0].capacity_l) == (
+        "Davi", "XYZ9K88", "d1", 50)
     assert [s.id for s in sol.infeasible] == ["s3", "s4"]
     assert "caçamba" in sol.infeasible_reasons["s3"]
     assert "prazo" in sol.infeasible_reasons["s4"]

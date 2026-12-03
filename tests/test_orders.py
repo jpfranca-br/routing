@@ -1,6 +1,6 @@
 import pytest
 
-from app.orders import parse_couriers, parse_order_line, parse_order_spec, parse_order_types
+from app.orders import parse_order_line, parse_order_types, parse_package_spec
 
 TYPES = parse_order_types("P=1, M=2, G=5")
 
@@ -14,37 +14,37 @@ def test_parse_order_types():
     "spec, liters",
     [("P", 1), ("m", 2), ("2M+P", 5), ("2M P", 5), ("P,G", 6), ("3g", 15), ("2 M", 4)],
 )
-def test_parse_order_spec(spec, liters):
-    assert parse_order_spec(spec, TYPES) == liters
+def test_parse_package_spec(spec, liters):
+    assert parse_package_spec(spec, TYPES) == liters
 
 
 @pytest.mark.parametrize("spec", ["", "X", "2", "M-P"])
-def test_parse_order_spec_invalid(spec):
+def test_parse_package_spec_invalid(spec):
     with pytest.raises(ValueError):
-        parse_order_spec(spec, TYPES)
+        parse_package_spec(spec, TYPES)
 
 
 def test_parse_order_line():
-    ln = parse_order_line("Rua X, 10 - Botafogo ; 2m+p", TYPES)
-    assert (ln.address, ln.order, ln.volume_l, ln.error) == ("Rua X, 10 - Botafogo", "2M+P", 5, None)
+    ln = parse_order_line("1234 ; Rua X, 10 - Botafogo ; 2m+p", TYPES)
+    assert (ln.order_id, ln.address, ln.package, ln.volume_l, ln.error) == (
+        "1234", "Rua X, 10 - Botafogo", "2M+P", 5, None)
 
-    tab = parse_order_line("Av. Atlântica, 1702\tG", TYPES)  # colado de planilha
-    assert tab.address == "Av. Atlântica, 1702" and tab.volume_l == 5
+    tab = parse_order_line("A-77\tAv. Atlântica, 1702\tG", TYPES)  # colado de planilha
+    assert (tab.order_id, tab.address, tab.volume_l) == ("A-77", "Av. Atlântica, 1702", 5)
 
-    assert "sem tipo" in parse_order_line("Rua Y, 5", TYPES).error
-    assert "desconhecido" in parse_order_line("Rua Y, 5 ; XG", TYPES).error
+    no_id = parse_order_line(" ; Rua Z, 1 ; P", TYPES)  # nº do pedido é opcional (informativo)
+    assert no_id.order_id == "" and no_id.error is None
 
 
-def test_parse_couriers():
-    cs = parse_couriers("40, 40, 60")
-    assert [c.capacity_l for c in cs] == [40, 40, 60]
-    assert [c.name for c in cs] == ["Entregador 1", "Entregador 2", "Entregador 3"]
-
-    named = parse_couriers("João 40; Ana 62.5L")
-    assert [(c.name, c.capacity_l) for c in named] == [("João", 40), ("Ana", 62.5)]
-
-    assert len(parse_couriers("40\n50\n")) == 2
-    with pytest.raises(ValueError):
-        parse_couriers("João")
-    with pytest.raises(ValueError):
-        parse_couriers(" , ")
+@pytest.mark.parametrize(
+    "line, msg",
+    [
+        ("Rua Y, 5 ; M", "3 campos"),
+        ("1 ; Rua Y, 5", "3 campos"),
+        ("1 ; Rua Y ; 5 ; M", "3 campos"),
+        ("1 ;  ; M", "endereço vazio"),
+        ("1 ; Rua Y, 5 ; XG", "não cadastrada"),
+    ],
+)
+def test_parse_order_line_errors(line, msg):
+    assert msg in parse_order_line(line, TYPES).error

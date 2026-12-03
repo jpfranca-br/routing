@@ -35,7 +35,7 @@ def main() -> int:
 
     depot = Stop(id="loja", address=store.formatted_address, location=store.location)
     near = Stop(id="t1", address="teste", location=LatLng(lat=store.location.lat + 0.01, lng=store.location.lng),
-                order="M", volume_l=2)
+                order_id="teste", package="M", volume_l=2)
     dep = datetime.now(ZoneInfo(s.timezone)) + timedelta(hours=1)
     usage = UsageLog(s.data_dir / "usage.jsonl", s.timezone, s.monthly_shipment_cap)
     opt = GoogleRouteOptimizer(s.google_cloud_project, usage, solving_mode="VALIDATE_ONLY")
@@ -43,8 +43,8 @@ def main() -> int:
     ok = True
     for mode in ("DRIVING", "TWO_WHEELER"):
         p = Problem(depot=depot, stops=[near], departure=dep, deadline_minutes=60,
-                    couriers=[Courier(name="teste", capacity_l=40)], reserve_couriers=1,
-                    reserve_capacity_l=40, capacity_slack=s.capacity_slack, travel_mode=mode)
+                    couriers=[Courier(name="teste", capacity_l=40, slack=s.capacity_slack)],
+                    reserves=[Courier(name="extra", capacity_l=40, slack=s.capacity_slack)], travel_mode=mode)
         try:
             sol = opt.optimize(p)
             errs = "; ".join(sol.validation_errors)

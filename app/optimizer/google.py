@@ -15,7 +15,7 @@ from google.api_core import exceptions as gexc
 from google.auth import exceptions as gauth_exc
 from google.maps import routeoptimization_v1 as ro
 
-from app.models import CourierRoute, Problem, RouteStop, Solution
+from app.models import Courier, CourierRoute, Problem, RouteStop, Solution
 from app.optimizer.base import Optimizer, OptimizerError
 from app.usage import UsageLog
 
@@ -66,9 +66,10 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
             ship["load_demands"] = {LOAD_TYPE: {"amount": to_ml(s.volume_l)}}
         shipments.append(ship)
 
-    def vehicle(label: str, fixed_cost: float, capacity_l: float | None) -> dict:
+    def vehicle(label: str, fixed_cost: float, c: Courier) -> dict:
         v = {
             "label": label,
+            "display_name": c.name[:60],
             "travel_mode": ro.Vehicle.TravelMode[problem.travel_mode],
             "start_location": depot,
             "start_time_windows": [{"start_time": dep, "end_time": dep}],
@@ -79,16 +80,13 @@ def build_request(problem: Problem, project: str, solving_mode: str = "DEFAULT_S
             v["travel_duration_multiple"] = problem.travel_duration_multiple
         if problem.return_to_depot:
             v["end_location"] = depot
-        if capacity_l is not None:
-            max_ml = int(capacity_l * problem.capacity_slack * 1000)  # arredonda para baixo
+        if c.capacity_l is not None:
+            max_ml = int(c.capacity_l * c.slack * 1000)  # caçamba × uso, arredonda para baixo
             v["load_limits"] = {LOAD_TYPE: {"max_load": max_ml}}
         return v
 
-    vehicles = [vehicle(f"courier-{i + 1}", REAL_FIXED_COST, c.capacity_l) for i, c in enumerate(problem.couriers)]
-    vehicles += [
-        vehicle(f"reserve-{i + 1}", RESERVE_FIXED_COST, problem.reserve_capacity_l)
-        for i in range(problem.reserve_couriers)
-    ]
+    vehicles = [vehicle(f"courier-{i + 1}", REAL_FIXED_COST, c) for i, c in enumerate(problem.couriers)]
+    vehicles += [vehicle(f"reserve-{i + 1}", RESERVE_FIXED_COST, c) for i, c in enumerate(problem.reserves)]
 
     return ro.OptimizeToursRequest(
         parent=f"projects/{project}",
@@ -118,11 +116,10 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
         if is_reserve:
             reserves_used += 1
             courier = n_real + reserves_used
-            name, capacity = f"Reforço {reserves_used}", problem.reserve_capacity_l
+            c = problem.reserves[r.vehicle_index - n_real]
         else:
             courier = r.vehicle_index + 1
             c = problem.couriers[r.vehicle_index]
-            name, capacity = c.name, c.capacity_l
         stops = [
             RouteStop(sequence=i + 1, stop=problem.stops[v.shipment_index], eta=v.start_time.astimezone(tz))
             for i, v in enumerate(r.visits)
@@ -130,9 +127,11 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
         routes.append(
             CourierRoute(
                 courier=courier,
-                name=name,
+                courier_id=c.id,
+                name=c.name,
+                plate=c.plate,
                 is_reserve=is_reserve,
-                capacity_l=capacity,
+                capacity_l=c.capacity_l,
                 load_l=round(sum(s.stop.volume_l for s in stops), 3),
                 stops=stops,
                 start=r.vehicle_start_time.astimezone(tz) if r.vehicle_start_time else None,
@@ -200,7 +199,7 @@ class GoogleRouteOptimizer(Optimizer):
         request = build_request(problem, self.project, self.solving_mode)
         validate_only = self.solving_mode == "VALIDATE_ONLY"
         n_shipments = len(problem.stops)
-        n_vehicles = len(problem.couriers) + problem.reserve_couriers
+        n_vehicles = len(problem.couriers) + len(problem.reserves)
 
         cache = None if validate_only else self._cache_path(request)
         if cache and cache.exists():
