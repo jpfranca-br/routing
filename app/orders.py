@@ -23,7 +23,7 @@ class OrderLine(BaseModel):
 
 
 def parse_order_types(spec: str) -> dict[str, float]:
-    """'P=5,M=2,G=1' → {'P': 5.0, 'M': 2.0, 'G': 1.0}"""
+    """'P=1,M=2,G=5' → {'P': 1.0, 'M': 2.0, 'G': 5.0}"""
     types = {}
     for part in re.split(r"[,;]", spec):
         if not part.strip():

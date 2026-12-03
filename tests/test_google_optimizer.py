@@ -79,7 +79,7 @@ def test_build_request_volume(problem):
     req = build_request(problem, "proj")
     ships, vehicles = req.model.shipments, req.model.vehicles
     assert ships[0].load_demands["volume_ml"].amount == 2000  # M
-    assert ships[1].load_demands["volume_ml"].amount == 5000  # P
+    assert ships[1].load_demands["volume_ml"].amount == 5000  # G
     # caçamba × folga de 85%, em mL
     assert vehicles[0].load_limits["volume_ml"].max_load == 34000  # Ana 40 L
     assert vehicles[1].load_limits["volume_ml"].max_load == 51000  # João 60 L
@@ -123,7 +123,7 @@ def test_parse_team_handles_everything(problem):
     assert [r.name for r in sol.routes] == ["Ana", "João"]
     r1 = sol.routes[0]
     assert r1.load_l == 4.0 and r1.capacity_l == 40  # s2 (M) + s0 (M)
-    assert sol.routes[1].load_l == 12.0  # s1 (P) + s3 (P) + s4 (M)
+    assert sol.routes[1].load_l == 12.0  # s1 (G) + s3 (G) + s4 (M)
     assert [s.stop.id for s in r1.stops] == ["s2", "s0"]
     assert [s.sequence for s in r1.stops] == [1, 2]
     assert r1.stops[0].eta.hour == 10 and r1.stops[0].eta.minute == 10  # horário local

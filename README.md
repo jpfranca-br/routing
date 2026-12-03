@@ -57,7 +57,7 @@ A Route Optimization API não usa chave: ela autentica pelas Application Default
 | Entregador | veículo saindo da loja, sem `endLocation` (termina na última entrega; `RETURN_TO_STORE=true` muda isso) |
 | Reforço | M veículos extras (padrão M = N) com `fixedCost` altíssimo: só são usados se necessário. Reservas usados = **"chame mais K"** |
 | Inviável | `penaltyCost` alto em cada entrega; o que volta em `skippedShipments` não cabe no prazo nem com reforço |
-| Cubagem | cada pedido tem tipos (`ORDER_TYPES`, padrão `P=5,M=2,G=1` litros) → `loadDemands`. Cada entregador tem sua caçamba → `loadLimits = caçamba × CAPACITY_SLACK` (padrão 85%, ajustável na tela) |
+| Cubagem | cada pedido tem tipos (`ORDER_TYPES`, padrão `P=1,M=2,G=5` litros) → `loadDemands`. Cada entregador tem sua caçamba → `loadLimits = caçamba × CAPACITY_SLACK` (padrão 85%, ajustável na tela) |
 | Caçamba do reforço | `RESERVE_CAPACITY_L`; vazio = maior caçamba da equipe |
 | Moto | `TRAVEL_MODE=DRIVING` + `TRAVEL_DURATION_MULTIPLE` (ex.: 0.8). `TWO_WHEELER` existe na API; `check_setup.py` testa se é aceito |
 | Trânsito | `considerRoadTraffic: true` |

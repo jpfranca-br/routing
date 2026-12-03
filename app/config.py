@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     return_to_store: bool = False
 
     # Cubagem
-    order_types: str = "P=5,M=2,G=1"  # tipo=litros
+    order_types: str = "P=1,M=2,G=5"  # tipo=litros
     capacity_slack: float = 0.85  # usa só esta fração da caçamba (caixas não encaixam perfeito)
     reserve_capacity_l: float | None = None  # None = maior caçamba da equipe
     default_couriers: str = "40, 40, 60"  # caçambas sugeridas no formulário

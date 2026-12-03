@@ -2,17 +2,17 @@ import pytest
 
 from app.orders import parse_couriers, parse_order_line, parse_order_spec, parse_order_types
 
-TYPES = parse_order_types("P=5, M=2, G=1")
+TYPES = parse_order_types("P=1, M=2, G=5")
 
 
 def test_parse_order_types():
-    assert TYPES == {"P": 5.0, "M": 2.0, "G": 1.0}
+    assert TYPES == {"P": 1.0, "M": 2.0, "G": 5.0}
     assert parse_order_types("P=2.5") == {"P": 2.5}  # "," separa tipos; decimal usa ponto
 
 
 @pytest.mark.parametrize(
     "spec, liters",
-    [("P", 5), ("m", 2), ("2M+P", 9), ("2M P", 9), ("P,G", 6), ("3g", 3), ("2 M", 4)],
+    [("P", 1), ("m", 2), ("2M+P", 5), ("2M P", 5), ("P,G", 6), ("3g", 15), ("2 M", 4)],
 )
 def test_parse_order_spec(spec, liters):
     assert parse_order_spec(spec, TYPES) == liters
@@ -26,10 +26,10 @@ def test_parse_order_spec_invalid(spec):
 
 def test_parse_order_line():
     ln = parse_order_line("Rua X, 10 - Botafogo ; 2m+p", TYPES)
-    assert (ln.address, ln.order, ln.volume_l, ln.error) == ("Rua X, 10 - Botafogo", "2M+P", 9, None)
+    assert (ln.address, ln.order, ln.volume_l, ln.error) == ("Rua X, 10 - Botafogo", "2M+P", 5, None)
 
     tab = parse_order_line("Av. Atlântica, 1702\tG", TYPES)  # colado de planilha
-    assert tab.address == "Av. Atlântica, 1702" and tab.volume_l == 1
+    assert tab.address == "Av. Atlântica, 1702" and tab.volume_l == 5
 
     assert "sem tipo" in parse_order_line("Rua Y, 5", TYPES).error
     assert "desconhecido" in parse_order_line("Rua Y, 5 ; XG", TYPES).error

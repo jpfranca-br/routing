@@ -9,8 +9,8 @@ TZ = ZoneInfo("America/Sao_Paulo")
 
 
 def stop(i: int, lat: float = -22.95, lng: float = -43.18) -> Stop:
-    # volumes alternam M (2 L) e P (5 L)
-    order, vol = ("P", 5.0) if i % 2 else ("M", 2.0)
+    # volumes alternam M (2 L) e G (5 L)
+    order, vol = ("G", 5.0) if i % 2 else ("M", 2.0)
     return Stop(id=f"s{i}", address=f"Rua {i}, Rio de Janeiro", location=LatLng(lat=lat + i * 0.001, lng=lng),
                 order=order, volume_l=vol)
 

@@ -82,7 +82,7 @@ def test_plan_end_to_end(setup):
     assert p.reserve_couriers == 2  # padrão: reservas = nº de entregadores
     assert p.reserve_capacity_l == 60  # padrão: maior caçamba da equipe
     assert p.capacity_slack == 0.9
-    assert [s.volume_l for s in p.stops] == [2, 9, 1, 5]
+    assert [s.volume_l for s in p.stops] == [2, 5, 5, 1]
     assert [b["address"] for b in d["bad_lines"]] == ["Rua Sem Tipo, 9"]
     assert d["not_found"] == ["Rua Nenhum, 0"]
     assert [i["address"] for i in d["imprecise"]] == ["Bairro X"]
