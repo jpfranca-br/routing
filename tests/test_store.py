@@ -50,3 +50,27 @@ def test_package_store_seed_and_upsert(tmp_path):
 def test_package_code_validation(code):
     with pytest.raises(ValidationError):
         PackageType(code=code, volume_l=1)
+
+
+@pytest.mark.parametrize(
+    "raw, digits",
+    [
+        ("", ""),
+        ("  ", ""),
+        ("(21) 99999-8888", "5521999998888"),
+        ("21 9999-8888", "552199998888"),  # fixo/antigo, 8 dígitos
+        ("021 99999-8888", "5521999998888"),  # zero na frente
+        ("+55 21 99999-8888", "5521999998888"),
+        ("+351 912 345 678", "351912345678"),  # Portugal
+    ],
+)
+def test_whatsapp_normalization(raw, digits):
+    rec = CourierRecord(name="X", whatsapp=raw)
+    assert rec.whatsapp == digits
+    assert rec.to_courier().whatsapp == digits
+
+
+@pytest.mark.parametrize("raw", ["123", "9999-8888", "1" * 16])
+def test_whatsapp_invalid(raw):
+    with pytest.raises(ValidationError, match="WhatsApp"):
+        CourierRecord(name="X", whatsapp=raw)

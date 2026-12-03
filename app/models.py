@@ -30,6 +30,7 @@ class Courier(BaseModel):
     plate: str = ""
     capacity_l: float | None = None  # caçamba em litros; None = sem limite
     slack: float = Field(default=1.0, gt=0, le=1)  # fração da caçamba que pode ser usada
+    whatsapp: str = ""  # dígitos com DDI, ex.: 5521999998888
 
 
 class Problem(BaseModel):
@@ -56,6 +57,7 @@ class CourierRoute(BaseModel):
     courier_id: str = ""
     name: str = ""
     plate: str = ""
+    whatsapp: str = ""
     is_reserve: bool
     capacity_l: float | None = None  # caçamba nominal (sem a folga)
     load_l: float = 0  # volume levado

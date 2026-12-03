@@ -130,6 +130,7 @@ def parse_response(problem: Problem, resp: ro.OptimizeToursResponse, *, validate
                 courier_id=c.id,
                 name=c.name,
                 plate=c.plate,
+                whatsapp=c.whatsapp,
                 is_reserve=is_reserve,
                 capacity_l=c.capacity_l,
                 load_l=round(sum(s.stop.volume_l for s in stops), 3),

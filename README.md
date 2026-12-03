@@ -20,7 +20,7 @@ gcloud auth application-default login
 
 Abra <http://localhost:8000>:
 
-1. **Entregadores:** cadastre nome, placa, capacidade da caçamba (padrão 40 L), uso da caçamba
+1. **Entregadores:** cadastre nome, placa, WhatsApp (opcional), capacidade da caçamba (padrão 40 L), uso da caçamba
    (padrão 85%) e se é **fixo** ou **extra**.
 2. **Embalagens:** confira as siglas e volumes (já vem com P = 1 L, M = 2 L, G = 5 L).
 3. **Roteirizar:** cole as entregas, uma por linha, como `pedido ; endereço ; embalagem`
@@ -77,7 +77,7 @@ A cubagem é só uma soma de litros: o otimizador não sabe se as caixas encaixa
 caçamba, e é por isso que existe a folga. Cada entregador faz uma única saída. Se a caçamba
 estoura, o sistema pede reforço em vez de mandar alguém voltar à loja.
 
-O link do Google Maps só carrega coordenadas. Por isso cada entregador tem **Enviar no WhatsApp**
+O link do Google Maps só carrega coordenadas. Por isso cada entregador tem **Enviar no WhatsApp** (abre a conversa dele se o número estiver cadastrado)
 e **Copiar texto**, que montam a lista "1. 15:12 · Pedido 1234 · endereço (M)" com os links.
 
 Linhas fora do formato ou com embalagem não cadastrada são ignoradas e listadas na tela. Endereços não encontrados ficam de fora e aparecem na tela. Os de localização aproximada (bairro,

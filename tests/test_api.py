@@ -42,7 +42,8 @@ class FakeOptimizer(Optimizer):
         for i, s in enumerate(problem.stops[:-1]):
             c = team[i]
             routes.append(CourierRoute(
-                courier=i + 1, courier_id=c.id, name=c.name, plate=c.plate, capacity_l=c.capacity_l,
+                courier=i + 1, courier_id=c.id, name=c.name, plate=c.plate, whatsapp=c.whatsapp,
+                capacity_l=c.capacity_l,
                 is_reserve=i >= len(problem.couriers), load_l=s.volume_l,
                 stops=[RouteStop(sequence=1, stop=s, eta=problem.departure + timedelta(minutes=20))],
             ))
@@ -83,6 +84,7 @@ def test_courier_crud(setup):
 
     assert client.put("/api/couriers/xxx", json=ana).status_code == 404
     assert client.post("/api/couriers", json={"name": ""}).status_code == 422
+    assert client.post("/api/couriers", json={"name": "X", "whatsapp": "123"}).status_code == 422
     assert client.delete(f"/api/couriers/{ana['id']}").status_code == 200
     assert client.get("/api/couriers").json() == []
 
@@ -102,7 +104,8 @@ def test_plan_end_to_end(setup):
     client, opt = setup
     ana = _courier(client, name="Ana", plate="AAA1A11", capacity_l=40, slack=0.85)
     joao = _courier(client, name="João", capacity_l=60, slack=0.9)
-    zeca = _courier(client, name="Zeca", plate="ZZZ9Z99", capacity_l=50, kind="extra")
+    zeca = _courier(client, name="Zeca", plate="ZZZ9Z99", capacity_l=50, kind="extra",
+                    whatsapp="(21) 98888-7777")
     _courier(client, name="Folga", kind="extra")  # extra não marcado hoje
 
     r = client.post(
@@ -130,7 +133,8 @@ def test_plan_end_to_end(setup):
 
     sol = d["solution"]
     called = [r for r in sol["routes"] if r["is_reserve"]]
-    assert [(r["name"], r["plate"]) for r in called] == [("Zeca", "ZZZ9Z99")]
+    assert [(r["name"], r["plate"], r["whatsapp"]) for r in called] == [("Zeca", "ZZZ9Z99", "5521988887777")]
+    assert sol["routes"][0]["whatsapp"] == ""  # Ana sem WhatsApp
     assert sol["routes"][0]["stops"][0]["stop"]["order_id"] == "101"
     assert [s["order_id"] for s in sol["infeasible"]] == ["105"]
     assert all(r["maps_links"] for r in sol["routes"])

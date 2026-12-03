@@ -66,7 +66,7 @@
     <section class="panel">
       <h2>Entregadores</h2>
       <table class="grid">
-        <thead><tr><th>Nome</th><th>Placa</th><th>Caçamba</th><th>Uso</th><th>Tipo</th><th></th></tr></thead>
+        <thead><tr><th>Nome</th><th>Placa</th><th>WhatsApp</th><th>Caçamba</th><th>Uso</th><th>Tipo</th><th></th></tr></thead>
         <tbody id="courier-rows"></tbody>
       </table>
       <p id="courier-empty" class="muted" hidden>Nenhum entregador cadastrado.</p>
@@ -75,9 +75,11 @@
     <form id="courier-form" class="panel">
       <h2 id="courier-form-title">Novo entregador</h2>
       <input type="hidden" id="c-id">
+      <label>Nome <input id="c-name" required maxlength="80"></label>
       <div class="row">
-        <label>Nome <input id="c-name" required maxlength="80"></label>
         <label>Placa <input id="c-plate" maxlength="10" placeholder="ABC1D23"></label>
+        <label>WhatsApp <small>(opcional)</small>
+          <input id="c-whatsapp" type="tel" maxlength="25" placeholder="(21) 99999-8888"></label>
       </div>
       <div class="row3">
         <label>Capacidade (L) <input id="c-capacity" type="number" min="0.1" step="0.1" required></label>

@@ -28,7 +28,7 @@ def problem() -> Problem:
         ],
         reserves=[
             Courier(id="c1", name="Carla", capacity_l=60, slack=0.85),
-            Courier(id="d1", name="Davi", plate="XYZ9K88", capacity_l=50, slack=0.9),
+            Courier(id="d1", name="Davi", plate="XYZ9K88", capacity_l=50, slack=0.9, whatsapp="5521977776666"),
         ],
         service_minutes=3,
         travel_mode="DRIVING",

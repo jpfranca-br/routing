@@ -6,6 +6,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+// "5521999998888" → "(21) 99999-8888"; números de fora do Brasil ficam "+DDI…"
+const fmtPhone = (d) => {
+  if (!d) return "";
+  const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : `+${d}`;
+};
 const hhmm = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -28,7 +34,7 @@ async function api(path, opts = {}) {
   if (!resp.ok) {
     const d = data.detail;
     const msg = typeof d === "string" ? d
-      : Array.isArray(d) ? d.map((e) => `${(e.loc || []).slice(1).join(".")}: ${e.msg}`).join("; ")
+      : Array.isArray(d) ? d.map((e) => String(e.msg).replace(/^Value error, /, "")).join("; ")
       : `erro ${resp.status}`;
     throw new Error(msg);
   }
@@ -102,6 +108,7 @@ function renderCourierTable() {
     <tr>
       <td>${esc(c.name)}</td>
       <td>${esc(c.plate) || '<span class="muted">—</span>'}</td>
+      <td class="num">${esc(fmtPhone(c.whatsapp)) || '<span class="muted">—</span>'}</td>
       <td class="num">${fmt(c.capacity_l)} L</td>
       <td class="num">${Math.round(c.slack * 100)}%</td>
       <td><span class="pill ${c.kind}">${c.kind === "fixo" ? "Fixo" : "Extra"}</span></td>
@@ -141,6 +148,7 @@ function resetCourierForm() {
   $("c-id").value = "";
   $("c-name").value = "";
   $("c-plate").value = "";
+  $("c-whatsapp").value = "";
   $("c-capacity").value = cfg.default_capacity_l;
   $("c-slack").value = Math.round(cfg.capacity_slack * 100);
   $("c-kind").value = "fixo";
@@ -154,6 +162,7 @@ function editCourier(id) {
   $("c-id").value = c.id;
   $("c-name").value = c.name;
   $("c-plate").value = c.plate;
+  $("c-whatsapp").value = fmtPhone(c.whatsapp);
   $("c-capacity").value = c.capacity_l;
   $("c-slack").value = Math.round(c.slack * 100);
   $("c-kind").value = c.kind;
@@ -166,7 +175,7 @@ async function saveCourier(ev) {
   ev.preventDefault();
   const id = $("c-id").value;
   const body = {
-    name: $("c-name").value, plate: $("c-plate").value,
+    name: $("c-name").value, plate: $("c-plate").value, whatsapp: $("c-whatsapp").value,
     capacity_l: Number($("c-capacity").value), slack: Number($("c-slack").value) / 100,
     kind: $("c-kind").value,
   };
@@ -343,14 +352,16 @@ function render(data) {
       : `${fmt(r.load_l)} L`;
     const links = r.maps_links.map((l, i) =>
       `<a href="${esc(l)}" target="_blank" rel="noopener">Abrir no Maps${r.maps_links.length > 1 ? ` (parte ${i + 1})` : ""}</a>`).join("");
-    const wa = `https://wa.me/?text=${encodeURIComponent(routeMessage(r))}`;
+    // com número cadastrado, abre a conversa do entregador; sem número, o WhatsApp pede o contato
+    const wa = `https://wa.me/${r.whatsapp || ""}?text=${encodeURIComponent(routeMessage(r))}`;
+    const waLabel = r.whatsapp ? `WhatsApp para ${esc(r.name)}` : "Enviar no WhatsApp (escolher contato)";
     return `<div class="route" style="--c:${c}">
       <h3>${esc(r.name)} ${r.plate ? `<span class="plate">${esc(r.plate)}</span>` : ""}
         ${r.is_reserve ? '<span class="tag">extra chamado</span>' : ""}
         <span class="muted">${r.stops.length} entregas · ${load} · ${km} km · última às ${hhmm(r.stops[r.stops.length - 1].eta)}</span></h3>
       <table>${rows}</table>
       <div class="links">${links}
-        <a class="wa" href="${esc(wa)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+        <a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" title="${esc(fmtPhone(r.whatsapp))}">${waLabel}</a>
         <button type="button" class="copy" data-copy="${idx}">Copiar texto</button>
       </div>
     </div>`;

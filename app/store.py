@@ -1,6 +1,7 @@
 """Cadastros persistidos em JSON local (data/): entregadores e embalagens."""
 
 import json
+import re
 import threading
 import uuid
 from pathlib import Path
@@ -18,6 +19,7 @@ class CourierRecord(BaseModel):
     capacity_l: float = Field(default=40, gt=0, le=10_000)
     slack: float = Field(default=0.85, gt=0, le=1)  # uso da caçamba
     kind: Literal["fixo", "extra"] = "fixo"
+    whatsapp: str = ""  # só dígitos com DDI, ex.: 5521999998888 (opcional)
 
     @field_validator("name", "plate")
     @classmethod
@@ -29,8 +31,33 @@ class CourierRecord(BaseModel):
     def _upper(cls, v: str) -> str:
         return v.upper()
 
+    @field_validator("whatsapp")
+    @classmethod
+    def _phone(cls, v: str) -> str:
+        return normalize_whatsapp(v)
+
     def to_courier(self) -> Courier:
-        return Courier(id=self.id, name=self.name, plate=self.plate, capacity_l=self.capacity_l, slack=self.slack)
+        return Courier(
+            id=self.id,
+            name=self.name,
+            plate=self.plate,
+            capacity_l=self.capacity_l,
+            slack=self.slack,
+            whatsapp=self.whatsapp,
+        )
+
+
+def normalize_whatsapp(raw: str) -> str:
+    """'(21) 99999-8888' → '5521999998888'. Sem DDI, assume Brasil (55). Vazio = sem WhatsApp."""
+    digits = re.sub(r"\D", "", raw or "")
+    if not digits:
+        return ""
+    digits = digits.lstrip("0")  # "021 9…" (prefixo de operadora/zero) → "21 9…"
+    if len(digits) in (10, 11):  # DDD + número
+        digits = "55" + digits
+    if not 12 <= len(digits) <= 15:
+        raise ValueError("WhatsApp inválido: use DDD + número, ex.: (21) 99999-8888")
+    return digits
 
 
 class PackageType(BaseModel):

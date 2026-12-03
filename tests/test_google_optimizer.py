@@ -168,6 +168,7 @@ def test_parse_needs_reinforcement_and_infeasible(problem):
     # veículo 3 = segundo extra da lista
     assert (reserve[0].name, reserve[0].plate, reserve[0].courier_id, reserve[0].capacity_l) == (
         "Davi", "XYZ9K88", "d1", 50)
+    assert reserve[0].whatsapp == "5521977776666"
     assert [s.id for s in sol.infeasible] == ["s3", "s4"]
     assert "caçamba" in sol.infeasible_reasons["s3"]
     assert "prazo" in sol.infeasible_reasons["s4"]

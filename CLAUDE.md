@@ -16,7 +16,7 @@ entregador, "chame mais K entregadores" e lista de endereços inviáveis no praz
 - Custos: penalty (1e7) > fixedCost reserva (1e5) > custo por hora → prefere chamar reforço a pular.
 - Entrada: "pedido ; endereço ; embalagem" (pedido é só informativo, exibido ao entregador
   na tela, no mapa e na mensagem de WhatsApp).
-- Cadastros (data/couriers.json, data/packages.json; app/store.py): entregador = nome, placa,
+- Cadastros (data/couriers.json, data/packages.json; app/store.py): entregador = nome, placa, whatsapp (opcional, salvo como dígitos com DDI 55),
   capacidade (40 L), uso da caçamba (85%), fixo|extra. Embalagem = sigla + litros (P=1, M=2, G=5).
 - Cubagem (só volume): `loadDemands.volume_ml`; `loadLimits.volume_ml.maxLoad = capacidade × uso`
   por entregador. Uma viagem por entregador (sem volta à loja para recarregar).
